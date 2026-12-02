@@ -353,7 +353,11 @@ project's agent configuration; it is not a production upgrade command.
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+# Reviewed lock target: CPython 3.11 on Linux x86_64.
+pip install --require-hashes --only-binary=:all: -r requirements-linux-py311.lock
+pip install --require-hashes --only-binary=:all: -r requirements-build.lock
+pip install --no-deps --no-build-isolation -e .
+pip check
 
 cp .env.example .env
 # edit .env: TELEGRAM_BOT_TOKEN, CORTENSOR_API_KEY
@@ -371,6 +375,26 @@ PY="$PWD/.venv/bin/python" bash openminion/setup_agent.sh
 
 bash run_bot.sh
 ```
+
+## Locked installation and CI
+
+`requirements-linux-py311.lock` pins runtime dependencies and distribution SHA256
+hashes for CPython 3.11 on Linux x86_64. `requirements-build.lock` separately pins
+the editable-install build tools. The runtime lock retains OpenMinion 0.1.20 and
+certifi 2026.11.20; it is not a production upgrade script or a universal lock.
+Other platforms/Python versions need separate resolution and verification.
+
+GitHub Actions performs a hash-verified clean install, dependency/import and shell
+checks, then a synthetic ledger reopen/ownership smoke check. It does not access
+credentials, call models/Telegram, or run the intentionally private test suite.
+Local rehearsal is distinct from an observed successful hosted Actions run.
+
+For reviewed lock updates, use uv 0.11.23 `pip compile pyproject.toml` with
+`--python-version 3.11 --python-platform x86_64-unknown-linux-gnu --generate-hashes`.
+Constrain approved versions with a sanitized `name==version` file, never a raw
+freeze containing host-local wheel URLs. Revalidate a genuinely fresh environment
+and the private suite before committing an update. Hashes verify distributions,
+not vulnerability absence; advisory review remains a separate check.
 
 ## Commands
 
