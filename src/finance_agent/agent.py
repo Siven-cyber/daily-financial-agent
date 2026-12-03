@@ -122,7 +122,11 @@ class FinanceAgent:
             response = handle.result(timeout_s=180.0)
             return str(getattr(response, "final_text", "") or "")
         except BaseException:
-            handle.cancel()
+            try:
+                handle.cancel()
+            except Exception:
+                # Cancellation is best-effort; preserve the original turn failure.
+                pass
             raise
         finally:
             self._active_handle = None
