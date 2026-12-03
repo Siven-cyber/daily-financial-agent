@@ -120,6 +120,10 @@ class FinanceAgent:
             if getattr(self, '_closing', False):
                 raise RuntimeError('Agent is closing')
             response = handle.result(timeout_s=180.0)
+            if getattr(response, 'errors', None):
+                # SDK errors mark a failed/cancelled turn, even with final text.
+                # Do not expose provider messages or misclassify as semantic ambiguity.
+                raise RuntimeError('Model turn failed')
             return str(getattr(response, "final_text", "") or "")
         except BaseException:
             try:
