@@ -368,7 +368,8 @@ class FinanceBot:
             answer = agent.answer(
                 text, context=context, session_id=f"user-{user_id}"
             )
-            self._tg.send_message(chat_id, answer or t(lang, "error_generic"))
+            from .reply_text import plain_answer
+            self._tg.send_message(chat_id, plain_answer(answer) if answer else t(lang, "error_generic"))
         except Exception as exc:  # noqa: BLE001
             logger.warning("answer failed: %s", type(exc).__name__)
             self._send_summary(chat_id, user_id, lang)

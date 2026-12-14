@@ -113,7 +113,8 @@ class UpdateProcessor:
                     finally:
                         self.bot._tg = transport
                 else:
-                    collector.send_message(chat_id, str(answer))
+                    from .reply_text import plain_answer
+                    collector.send_message(chat_id, plain_answer(str(answer)))
                 with self.bot._db.atomic():
                     for ordinal, (method, payload) in enumerate(collector.calls, start=1):
                         self.store.enqueue(update_id, ordinal, method, payload, user_id)

@@ -6,7 +6,7 @@ like a normal person ("makan siang 25rb", "salary 6m"), and it records your inco
 expenses, answers questions, and sends monthly summaries. The bot speaks Indonesian and
 English; the user picks the language on first contact.
 
-Built for the Cortensor Hackathon #5. The project targets OpenMinion 0.1.20, verified with offline compatibility tests and bounded synthetic real-model acceptance. Cortensor Portal (gemma4) and a custom OpenAI-compatible development backend are configurable. Live deployment is separate from source updates.
+Built for the Cortensor Hackathon #5. The project targets OpenMinion 0.1.26, verified with offline compatibility tests. Prior bounded synthetic real-model acceptance used 0.1.20 and does not establish real-model acceptance on 0.1.26. Cortensor Portal (gemma4) and a custom OpenAI-compatible development backend are configurable. Live deployment is separate from source updates.
 
 ## Demo and Telegram bot
 
@@ -380,7 +380,7 @@ bash run_bot.sh
 
 `requirements-linux-py311.lock` pins runtime dependencies and distribution SHA256
 hashes for CPython 3.11 on Linux x86_64. `requirements-build.lock` separately pins
-the editable-install build tools. The runtime lock retains OpenMinion 0.1.20 and
+the editable-install build tools. The runtime lock pins OpenMinion 0.1.26 and
 certifi 2026.11.20; it is not a production upgrade script or a universal lock.
 Other platforms/Python versions need separate resolution and verification.
 
@@ -462,6 +462,6 @@ python tests/test_db_service.py
   current production MCP execution based on the setup script.
 
 See [FINDINGS.md](FINDINGS.md) for version-scoped observations, upstream reports,
-limitations and actionable feedback. The source pins OpenMinion 0.1.20; historical
-0.1.3/0.1.4 findings do not establish defects in 0.1.20. A newer SDK release is not
+limitations and actionable feedback. The source pins OpenMinion 0.1.26; historical
+0.1.3/0.1.4 findings do not establish defects in 0.1.26. A newer SDK release is not
 required merely to prepare this submission.
