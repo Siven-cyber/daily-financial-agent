@@ -37,7 +37,13 @@ class QueueOperations:
         with self.db.atomic():
             redaction = ("snapshot='{}',reply_parameters=NULL,chat_id=NULL" if queue == 'commentary' else "payload='{}'")
             cur = self.db._conn.execute(f"UPDATE {table} SET status='discarded',{redaction},last_error=NULL WHERE {key}=? AND status='failed'", (row_id,))
-            return cur.rowcount == 1
+            changed = cur.rowcount == 1
+            if changed and queue == 'inbox' and self._has_edit_bindings():
+                self.db._conn.execute('DELETE FROM edit_target_bindings WHERE update_id=?', (row_id,))
+            return changed
+
+    def _has_edit_bindings(self) -> bool:
+        return self.db._conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='edit_target_bindings'").fetchone() is not None
 
     def cleanup(self) -> dict[str, int]:
         """Redact terminal data immediately; never age-delete pending/failed work."""
@@ -45,6 +51,8 @@ class QueueOperations:
             confirmations = self.db._conn.execute("UPDATE deletion_confirmations SET snapshot='',state='invalid' WHERE snapshot<>'' AND (expires_at<=? OR state<>'pending')", (time.time(),)).rowcount
             inbox = self.db._conn.execute("UPDATE inbox_updates SET payload='{}',last_error=NULL WHERE status IN ('done','discarded') AND payload<>'{}'").rowcount
             outbox = self.db._conn.execute("UPDATE reply_outbox SET payload='{}',last_error=NULL WHERE status IN ('sent','discarded') AND payload<>'{}'").rowcount
+            if self._has_edit_bindings():
+                self.db._conn.execute("DELETE FROM edit_target_bindings WHERE update_id IN (SELECT update_id FROM inbox_updates WHERE status IN ('done','discarded'))")
             result = {'confirmations': confirmations, 'inbox': inbox, 'outbox': outbox}
             if 'status' in {r[1] for r in self.db._conn.execute('PRAGMA table_info(summary_snapshots)')}:
                 result['commentary'] = self.db._conn.execute("UPDATE summary_snapshots SET snapshot='{}',reply_parameters=NULL,chat_id=NULL,last_error=NULL WHERE status IN ('done','discarded') AND (snapshot<>'{}' OR reply_parameters IS NOT NULL OR chat_id IS NOT NULL)").rowcount

@@ -73,6 +73,11 @@ def strict_object(pairs):
 
 def submit(processor, update, edit):
     chat_id, user_id, lang, text, snapshot, value = edit.args_to_call
+    from .edit_binding import bind
+    if not bind(processor.bot._db, update['update_id'], user_id, text, snapshot, value):
+        complete(processor, update['update_id'], chat_id, user_id, lang,
+                 {'snapshot': snapshot, 'proposal': None, 'reference': value[2]})
+        return
     def compute():
         if processor.stopping.is_set():
             raise RuntimeError('Processor stopping')

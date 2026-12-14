@@ -44,6 +44,9 @@ class DeliveryStore:
         with db.atomic():
             for statement in _SCHEMA:
                 db._conn.execute(statement)
+            from .edit_binding import SCHEMA as edit_binding_schema
+            db._conn.execute(edit_binding_schema)
+            db._conn.execute("DELETE FROM edit_target_bindings WHERE update_id IN (SELECT update_id FROM inbox_updates WHERE status IN ('done','discarded'))")
             columns = {r[1] for r in db._conn.execute('PRAGMA table_info(inbox_updates)')}
             if 'user_id' not in columns:
                 db._conn.execute('ALTER TABLE inbox_updates ADD COLUMN user_id INTEGER')
@@ -91,6 +94,7 @@ class DeliveryStore:
     def complete(self, update_id: int) -> None:
         """Caller must hold the same transaction as the financial mutation."""
         self.db._conn.execute("UPDATE inbox_updates SET status='done',payload='{}',last_error=NULL WHERE update_id=?", (update_id,))
+        self.db._conn.execute('DELETE FROM edit_target_bindings WHERE update_id=?', (update_id,))
 
     def enqueue(self, update_id: int, ordinal: int, method: str, payload: dict, user_id: int) -> None:
         """Caller must hold the same transaction as the financial mutation."""
