@@ -480,8 +480,8 @@ def main() -> int:
     try:
         for sig in previous:
             signal.signal(sig, request_stop)
-        bot = FinanceBot(config)
-        bot.run(stop_event=stopping)
+        from .startup import run
+        run(config, stopping)
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)

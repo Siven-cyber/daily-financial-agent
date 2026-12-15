@@ -98,16 +98,20 @@ class Database(ConfirmationMixin):
             finally:
                 os.close(fd)
         self._conn = sqlite3.connect(self._path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA journal_mode=WAL;")
-        self._conn.execute("PRAGMA foreign_keys=ON;")
-        self._conn.execute("PRAGMA secure_delete=ON;")
-        if self._path != ':memory:':
-            for suffix in ('-wal', '-shm'):
-                sidecar = Path(self._path + suffix)
-                if sidecar.exists():
-                    sidecar.chmod(0o600)
-        from .db_migrations import migrate
+        try:
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA foreign_keys=ON;")
+            self._conn.execute("PRAGMA secure_delete=ON;")
+            if self._path != ':memory:':
+                for suffix in ('-wal', '-shm'):
+                    sidecar = Path(self._path + suffix)
+                    if sidecar.exists():
+                        sidecar.chmod(0o600)
+            from .db_migrations import migrate
+        except BaseException:
+            self._conn.close()
+            raise
         try:
             with self.atomic():
                 migrate(self._conn, _SCHEMA)
