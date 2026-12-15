@@ -383,6 +383,7 @@ class FinanceBot:
 
     def run(self, *, stop_event=None) -> None:
         import queue
+        import sqlite3
         import threading
         from .polling import PollingWorker
         stop_event = stop_event if stop_event is not None else threading.Event()
@@ -411,38 +412,46 @@ class FinanceBot:
                 receipt_batch = None
                 receipt_retry_at = 0.0
                 while not stop_event.is_set():
-                    if time.monotonic() >= next_cleanup:
-                        maintenance.cleanup()
-                        next_cleanup = time.monotonic() + 60
-                    if receipt_batch is None:
-                        try:
-                            receipt_batch = self._poller.results.get_nowait()
-                        except queue.Empty:
-                            pass
-                    if receipt_batch is not None and time.monotonic() >= receipt_retry_at:
-                        try:
-                            processor.receive(receipt_batch)
-                            offset = processor.store.offset()
-                        except Exception as exc:
-                            # Keep exactly this batch; no acknowledgement until both
-                            # durable receipt and reading its committed offset succeed.
-                            logger.warning('receipt failed: %s', type(exc).__name__)
-                            receipt_retry_at = time.monotonic() + 2
-                        else:
-                            receipt_batch = None
-                            if not stop_event.is_set():
-                                self._poller.requests.put_nowait(offset)
-                    if not self._poller.thread.is_alive():
-                        raise RuntimeError('Telegram polling worker stopped unexpectedly')
-                    # Resume durable work even during a poll or retry backoff.
-                    started = time.monotonic()
-                    processor.process_pending()
-                    logger.debug('event=bot.processing.completed elapsed_ms=%d',
-                                 round((time.monotonic() - started) * 1000))
-                    started = time.monotonic()
-                    processor.deliver_pending(stop_event=stop_event)
-                    logger.debug('event=bot.delivery.completed elapsed_ms=%d',
-                                 round((time.monotonic() - started) * 1000))
+                    try:
+                        if time.monotonic() >= next_cleanup:
+                            maintenance.cleanup()
+                            next_cleanup = time.monotonic() + 60
+                        if receipt_batch is None:
+                            try:
+                                receipt_batch = self._poller.results.get_nowait()
+                            except queue.Empty:
+                                pass
+                        if receipt_batch is not None and time.monotonic() >= receipt_retry_at:
+                            try:
+                                processor.receive(receipt_batch)
+                                offset = processor.store.offset()
+                            except Exception as exc:
+                                # Keep exactly this batch; no acknowledgement until both
+                                # durable receipt and reading its committed offset succeed.
+                                logger.warning('receipt failed: %s', type(exc).__name__)
+                                receipt_retry_at = time.monotonic() + 2
+                            else:
+                                receipt_batch = None
+                                if not stop_event.is_set():
+                                    self._poller.requests.put_nowait(offset)
+                        if not self._poller.thread.is_alive():
+                            raise RuntimeError('Telegram polling worker stopped unexpectedly')
+                        # Resume durable work even during a poll or retry backoff.
+                        started = time.monotonic()
+                        processor.process_pending()
+                        logger.debug('event=bot.processing.completed elapsed_ms=%d',
+                                     round((time.monotonic() - started) * 1000))
+                        started = time.monotonic()
+                        processor.deliver_pending(stop_event=stop_event)
+                        logger.debug('event=bot.delivery.completed elapsed_ms=%d',
+                                     round((time.monotonic() - started) * 1000))
+                    except sqlite3.OperationalError as exc:
+                        # Only genuine SQLITE_BUSY (including extended codes) is transient.
+                        if getattr(exc, 'sqlite_errorcode', -1) & 0xff != sqlite3.SQLITE_BUSY:
+                            raise
+                        logger.warning('event=bot.sqlite_busy retry_ms=250')
+                        stop_event.wait(0.25)
+                        continue
                     stop_event.wait(0.05)
             finally:
                 try:
