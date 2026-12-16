@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
 dependencies = [
-  "openminion==0.1.26",
+  "openminion==0.1.27",
 ]
 
 [tool.setuptools.packages.find]
